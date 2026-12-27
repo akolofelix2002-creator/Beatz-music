@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beatz.music</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#0f0f14;color:#ffffff}
+header{padding:20px;text-align:center;background:#171722}
+h1{margin:0;color:#ffcc00;font-size:34px}
+p{color:#aaaaaa}
+input,button{padding:12px;border-radius:10px;border:none;margin:5px}
+input{background:#222222;color:#ffffff;width:85%;max-width:420px}
+button{background:#ffcc00;color:#000000;font-weight:bold;cursor:pointer}
+.dl{background:#ffffff;color:#000000;font-weight:bold;padding:12px;border-radius:10px;text-decoration:none;margin:5px;display:inline-block}
+.song{display:flex;align-items:center;gap:12px;background:#1b1b27;margin:10px;padding:12px;border-radius:14px}
+.song img{width:58px;height:58px;border-radius:10px;object-fit:cover;background:#333333}
+.song div{flex:1}
+.song small{color:#aaaaaa}
+#adminBox,#loginBox{display:none;text-align:center;padding:15px}
+audio{width:100%;position:fixed;bottom:0;left:0}
+main{padding-bottom:80px}
+</style>
+</head>
+<body>
+<header>
+<h1>Beatz.music</h1>
+<p>Listen. Discover. Vibe.</p>
+<input id="search" placeholder="Search song or artist..." oninput="showSongs()">
+<br>
+<button onclick="toggleLogin()">Admin Login</button>
+</header>
+<div id="loginBox">
+<input id="email" type="email" placeholder="Admin email"><br>
+<input id="password" type="password" placeholder="Password"><br>
+<button onclick="doLogin()">Login</button>
+<button onclick="doLogout()">Logout</button>
+</div>
+<div id="adminBox">
+<h3>Add Song</h3>
+<input id="title" placeholder="Song title"><br>
+<input id="artist" placeholder="Artist name"><br>
+<input id="audioUrl" placeholder="MP3 link"><br>
+<input id="coverUrl" placeholder="Cover image link (optional)"><br>
+<button onclick="addSong()">Add Song</button>
+</div>
+<main id="songs"></main>
+<audio id="player" controls></audio>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({
+apiKey: "AIzaSyBQHZvhY-VuAuSlJuBO1TQli0r9P_lOTpU",
+authDomain: "beatz-music-bc27d.firebaseapp.com",
+projectId: "beatz-music-bc27d",
+storageBucket: "beatz-music-bc27d.firebasestorage.app",
+messagingSenderId: "335746234605",
+appId: "1:335746234605:web:54fa95b0c384f65d2434e4"
+});
+var db = firebase.firestore();
+var auth = firebase.auth();
+var allSongs = [];
+var isAdmin = false;
+db.collection("songs").orderBy("createdAt", "desc").onSnapshot(function(snapshot) {
+allSongs = snapshot.docs.map(function(doc) {
+var data = doc.data();
+data.id = doc.id;
+return data;
+});
+showSongs();
+});
+function showSongs() {
+var q = document.getElementById("search").value.toLowerCase();
+var html = "";
+allSongs.forEach(function(s) {
+if ((s.title + " " + s.artist).toLowerCase().indexOf(q) !== -1) {
+html += '<div class="song">';
+html += '<img src="' + (s.coverUrl || "") + '">';
+html += '<div><b>' + s.title + '</b><br><small>' + s.artist + '</small></div>';
+html += '<button onclick="playSong(\'' + s.audioUrl + '\')">Play</button>';
+html += '<a class="dl" href="' + s.audioUrl + '" download target="_blank">Download</a>';
+if (isAdmin) {
+html += '<button onclick="deleteSong(\'' + s.id + '\')">Delete</button>';
+}
+html += '</div>';
+}
+});
+document.getElementById("songs").innerHTML = html || "<p style='text-align:center'>No songs yet.</p>";
+}
+function playSong(url) {
+var p = document.getElementById("player");
+p.src = url;
+p.play();
+}
+function toggleLogin() {
+var b = document.getElementById("loginBox");
+b.style.display = b.style.display === "block" ? "none" : "block";
+}
+function doLogin() {
+auth.signInWithEmailAndPassword(document.getElementById("email").value, document.getElementById("password").value).then(function() {
+alert("Welcome Admin");
+}).catch(function(e) {
+alert(e.message);
+});
+}
+function doLogout() {
+auth.signOut();
+}
+auth.onAuthStateChanged(function(user) {
+isAdmin = !!user;
+document.getElementById("adminBox").style.display = user ? "block" : "none";
+showSongs();
+});
+function addSong() {
+db.collection("songs").add({
+title: document.getElementById("title").value,
+artist: document.getElementById("artist").value,
+audioUrl: document.getElementById("audioUrl").value,
+coverUrl: document.getElementById("coverUrl").value,
+createdAt: Date.now()
+}).then(function() {
+alert("Song added");
+}).catch(function(e) {
+alert(e.message);
+});
+}
+function deleteSong(id) {
+if (confirm("Delete song?")) {
+db.collection("songs").doc(id).delete();
+}
+}
+</script>
+</body>
+</html>
